@@ -1,5 +1,5 @@
 export function triggerDownload(data, filename) {
-    const blob = new Blob([data]);
+    const blob = data instanceof Blob ? data : new Blob([data]);
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;

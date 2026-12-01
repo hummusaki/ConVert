@@ -40,7 +40,7 @@ body {
     display: flex;
     flex-direction: column;
     min-height: 100vh;
-    overflow: hidden;
+    overflow-x: hidden;
     transition: background-color 0.3s, color 0.3s;
 }
 
@@ -180,7 +180,7 @@ body {
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 40px;
+    gap: 24px;
     z-index: 2;
     background-color: var(--card-bg);
     transition: background-color 0.3s;
@@ -216,7 +216,10 @@ body {
 .sidebar-content {
     /* Reduced vertical padding from 20px to 12px */
     padding: 15px 20px; 
-    min-width: 310px;
+    box-sizing: border-box;
+    width: 350px;
+    min-width: 0;
+    flex-shrink: 0;
     display: flex;
     flex-direction: column;
     /* Reduced gap from 15px to 8px */
@@ -224,9 +227,9 @@ body {
     white-space: normal;
 }
 
-.sidebar-content h3 {
-    margin: 0;
+.sidebar-content label {
     font-size: 1.1em;
+    font-weight: 600;
     color: var(--text-color);
 }
 
@@ -269,27 +272,61 @@ body {
     transition: background-color 0.3s ease, transform 0.2s ease;
 }
 
-.choose-file-btn:hover {
+.file-pickers {
+    display: grid;
+    gap: 8px;
+}
+
+.choose-file-btn:hover:not(:disabled) {
     background-color: #9258c0;
     transform: translateY(-2px);
 }
 
+.choose-folder-btn {
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    background-color: transparent;
+    color: var(--text-color);
+    padding: 10px 16px;
+    font-size: 0.9rem;
+    cursor: pointer;
+}
+
+.choose-folder-btn:hover:not(:disabled) {
+    border-color: var(--light-purple);
+    background-color: var(--main-bg);
+}
+
+.file-pickers button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.convert-area :focus-visible {
+    outline: 2px solid var(--text-color);
+    outline-offset: 2px;
+}
+
 .download-btn {
-    width: 70px;
-    height: 70px;
+    min-height: 44px;
+    padding: 10px 14px;
     background-color: var(--medium-purple);
+    color: var(--text-color);
     border: 1px solid var(--border-color);
     border-radius: 10px;
     display: flex;
     justify-content: center;
     align-items: center;
+    gap: 8px;
+    font: inherit;
+    font-size: 0.9rem;
     cursor: pointer;
     box-shadow: 0 3px 10px var(--button-shadow);
     transition: background-color 0.3s ease, border-color 0.3s ease;
 }
 
-.download-btn:hover {
-    background-color: var(--white);
+.download-btn:hover:not(:disabled) {
+    background-color: var(--main-bg);
     border-color: var(--light-purple);
 }
 
@@ -300,8 +337,7 @@ body {
 }
 
 .download-icon {
-    font-size: 2.2em;
-    color: var(--gray-text); 
+    font-size: 1em;
 }
 
 .sidebar-action-btn {
@@ -339,11 +375,33 @@ body {
 
 .status-text {
     font-size: 0.8em;
-    color: var(--light-purple);
+    color: var(--text-color);
     margin-top: 5px;
     white-space: normal; 
     word-wrap: break-word;
     min-height: 1em;
+}
+
+.conversion-issues {
+    color: var(--gray-text);
+    font-size: 0.8rem;
+}
+
+.conversion-issues summary {
+    cursor: pointer;
+    padding-block: 5px;
+}
+
+.conversion-issues ul {
+    max-height: 8rem;
+    overflow: auto;
+    overflow-wrap: anywhere;
+    margin: 4px 0 0;
+    padding-left: 1.25rem;
+}
+
+.conversion-issues li + li {
+    margin-top: 4px;
 }
 
 /* __ FEEDBACK NOTE __ */
@@ -455,7 +513,7 @@ html.light-mode .feedback-note a:hover {
 
     .sidebar-content {
         padding: 30px 15px;
-        min-width: 10%;
+        width: 100%;
     }
 
     .navbar {

@@ -40,27 +40,34 @@
 
         <div class="convert-area" id="convert-card">
             <div class="left-panel">
-                <input type="file" id="file-input" hidden>
+                <input type="file" id="file-input" multiple hidden>
+                <input type="file" id="folder-input" webkitdirectory hidden>
 
-                <button class="choose-file-btn" onclick="document.getElementById('file-input').click()">
-                    Choose file
-                </button>
-
-                <div class="download-btn disabled" id="download-btn">
-                    <i class="fas fa-download download-icon"></i>
+                <div class="file-pickers">
+                    <button type="button" class="choose-file-btn" id="choose-files-btn">Choose files</button>
+                    <button type="button" class="choose-folder-btn" id="choose-folder-btn">Choose folder</button>
                 </div>
+
+                <button type="button" class="download-btn disabled" id="download-btn" disabled>
+                    <i class="fas fa-download download-icon" aria-hidden="true"></i>
+                    <span id="download-label">Download</span>
+                </button>
             </div>
 
-            <div class="options-sidebar" id="options-sidebar">
+            <div class="options-sidebar" id="options-sidebar" inert>
                 <div class="sidebar-content">
-                    <h3>Convert to:</h3>
+                    <label for="format-select">Convert to</label>
                     <select id="format-select" class="format-select">
                         <option value="" disabled selected>Select format</option>
                     </select>
 
                     <div class="file-info-box">
                         <p class="file-info" id="file-info-text">No file selected</p>
-                        <p class="status-text" id="status-text"></p>
+                        <p class="status-text" id="status-text" role="status"></p>
+                        <details id="conversion-issues" class="conversion-issues" hidden>
+                            <summary>File details</summary>
+                            <ul id="conversion-issue-list" tabindex="0" aria-label="Skipped or failed files"></ul>
+                        </details>
                     </div>
 
                     <button id="run-convert-btn" class="sidebar-action-btn" disabled>

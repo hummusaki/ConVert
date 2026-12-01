@@ -56,14 +56,11 @@
 - **GZ**: Convert to ZIP, TAR
 
 ### 🎵 Audio
-- **MP3**: Convert to WAV, FLAC, OGG, AAC, M4A
-- **WAV**: Convert to MP3, FLAC, OGG, AAC, M4A
-- **FLAC**: Convert to MP3, WAV, OGG, AAC, M4A
-- **OGG**: Convert to MP3, WAV, FLAC, AAC
-- **M4A**: Convert to MP3, WAV, FLAC, OGG
-- **AIFF**: Convert to MP3, WAV, FLAC, OGG, M4A
-- **WMA**: Convert to MP3, WAV, FLAC, OGG, M4A
-- **MIDI**: Convert to MP3, WAV, FLAC, OGG, M4A, AAC
+- **Inputs** include MP3, WAV, FLAC, OGG, AAC, M4A/M4B, Opus, AIFF/AIFC, WMA, CAF, AC-3/E-AC-3, DTS, AU, MKA, WavPack, TTA, MP2, APE, Musepack, Speex, Wave64, WebM audio, and MIDI.
+- **Outputs** include MP3, WAV, FLAC, OGG (Vorbis), AAC, M4A (AAC), Opus, AIFF, ALAC (.m4a), WMA, CAF, AC-3, AU, MKA (FLAC), WavPack, TTA, and MP2. Video files can also export their first audio track to these formats.
+- WMA output uses stereo at 44.1 kHz.
+
+Use **Choose files** to select multiple files or **Choose folder** to include files in subfolders. Pick an output format and select **Convert batch**, then **Download ZIP**. The ZIP contains the successful conversions and preserves folder paths. Expand **File details** to see any files that could not convert to the selected format.
 
 ### 🎬 Video
 - **MP4**: Convert to MP3, GIF, AVI, MOV, MKV, WEBM, FLAC, WAV

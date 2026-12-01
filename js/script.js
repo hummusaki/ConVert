@@ -1,5 +1,7 @@
 import { triggerDownload, toggleContrast, setInitialContrast } from './modules/core/utils.js';
 import { convertImageFile } from './modules/images/image-convert.js';
+import { AUDIO_OUTPUTS, getAudioFormats, isAudio } from './modules/media/audio-formats.js';
+import { createBatchArchive, filePath, replaceExtension } from './modules/core/batch.js';
 import { transcode } from './modules/media/ffmpeg-transcode.js';
 import { loadFFmpeg } from './modules/core/client.js';
 import { convertDocumentFile } from './modules/documents/document-convert.js';
@@ -8,7 +10,6 @@ import { convertArchiveFile } from './modules/archives/archive-convert.js';
 import { convertMidiFile } from './modules/media/midi-convert.js';
 
 // CONFIG
-const NATIVE_CONVERT_FORMATS = ['PNG', 'JPG', 'WEBP', 'PDF', 'ICO', 'TXT', 'HTML', 'CSV', 'ZIP'];
 const SUPPORTED_FORMATS = {
     // __ IMAGES __
     'image/png': ['JPG', 'WEBP', 'PDF', 'ICO'],
@@ -32,20 +33,6 @@ const SUPPORTED_FORMATS = {
     'application/vnd.openxmlformats-officedocument.wordprocessingml.document': ['PDF', 'HTML'], // DOCX
     'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': ['CSV', 'PDF', 'HTML'], // XLSX
 
-    // __ AUDIO __
-    'audio/mpeg': ['WAV', 'FLAC', 'OGG', 'AAC', 'M4A'],
-    'audio/wav': ['MP3', 'FLAC', 'OGG', 'AAC', 'M4A'],
-    'audio/x-wav': ['MP3', 'FLAC', 'OGG', 'AAC', 'M4A'],
-    'audio/flac': ['MP3', 'WAV', 'OGG', 'AAC', 'M4A'],
-    'audio/x-flac': ['MP3', 'WAV', 'OGG', 'AAC', 'M4A'],
-    'audio/ogg': ['MP3', 'WAV', 'FLAC', 'AAC'],
-    'audio/x-m4a': ['MP3', 'WAV', 'FLAC', 'OGG'],
-    'audio/mp4': ['MP3', 'WAV', 'FLAC', 'OGG'],
-    'audio/x-aiff': ['MP3', 'WAV', 'FLAC', 'OGG', 'M4A'],
-    'audio/x-ms-wma': ['MP3', 'WAV', 'FLAC', 'OGG', 'M4A'],
-    'audio/midi': ['MP3', 'WAV', 'FLAC', 'OGG', 'M4A', 'AAC'],
-    'audio/x-midi': ['MP3', 'WAV', 'FLAC', 'OGG', 'M4A', 'AAC'],
-
     // __ VIDEO __
     'video/mp4': ['MP3', 'GIF', 'AVI', 'MOV', 'MKV', 'WEBM', 'FLAC', 'WAV'],
     'video/quicktime': ['MP4', 'MP3', 'GIF', 'AVI', 'MKV', 'WEBM'],
@@ -61,14 +48,9 @@ const SUPPORTED_FORMATS = {
     'application/x-7z-compressed': ['ZIP', 'TAR'],
     'application/x-tar': ['ZIP'],
     'application/gzip': ['ZIP', 'TAR'],
-
-    'default': []
 };
 
 const FALLBACK_EXTENSIONS = {
-    'flac': ['MP3', 'WAV', 'OGG', 'AAC'],
-    'wma':  ['MP3', 'WAV', 'OGG', 'AAC'],
-    'aiff': ['MP3', 'WAV', 'OGG', 'AAC'],
     'mkv':  ['MP4', 'AVI', 'MP3'],
     'wmv':  ['MP4', 'AVI', 'MP3'],
     'm4v':  ['MP4', 'AVI', 'MP3'],
@@ -88,221 +70,238 @@ const FALLBACK_EXTENSIONS = {
     '7z':   ['ZIP', 'TAR'],
     'tar':  ['ZIP'],
     'gz':   ['ZIP', 'TAR'],
-    'midi': ['MP3', 'WAV', 'FLAC', 'OGG', 'M4A', 'AAC'],
-    'mid':  ['MP3', 'WAV', 'FLAC', 'OGG', 'M4A', 'AAC'],
 };
 
-// STATE
-let currentFile = null;
-let convertedResult = null;
-let ffmpegInstance = null;
-let ffmpegLoadingPromise = null;
+const VIDEO_TYPES = {
+    mp4: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm', avi: 'video/x-msvideo',
+    mkv: 'video/x-matroska', wmv: 'video/x-ms-wmv', m4v: 'video/x-m4v',
+};
+const VIDEO_OUTPUTS = ['mp4', 'webm', 'avi', 'mov', 'mkv'];
 
-// DOM
+let selection = [];
+let isBatch = false;
+let convertedResult = null;
+let ffmpegPromise;
+let converting = false;
+
 const fileInput = document.getElementById('file-input');
+const folderInput = document.getElementById('folder-input');
+const filePicker = document.getElementById('choose-files-btn');
+const folderPicker = document.getElementById('choose-folder-btn');
 const formatSelect = document.getElementById('format-select');
 const sidebar = document.getElementById('options-sidebar');
 const fileInfoText = document.getElementById('file-info-text');
 const statusText = document.getElementById('status-text');
+const issues = document.getElementById('conversion-issues');
+const issueList = document.getElementById('conversion-issue-list');
 const convertBtn = document.getElementById('run-convert-btn');
 const downloadBtn = document.getElementById('download-btn');
+const downloadLabel = document.getElementById('download-label');
 
-// INITIALIZATION
-document.addEventListener('DOMContentLoaded', () => {
-    setInitialContrast();
-    document.getElementById('theme-toggle').addEventListener('click', toggleContrast);
-
-    fileInput.addEventListener('change', handleFileSelect);
-    formatSelect.addEventListener('change', () => convertBtn.disabled = false);
-    convertBtn.addEventListener('click', handleConvertClick);
-    downloadBtn.addEventListener('click', handleDownloadClick);
-
-    // preload FFmpeg silently
-    ffmpegLoadingPromise = loadFFmpeg({ textContent: '' })
-        .then(instance => {
-            ffmpegInstance = instance;
-            ffmpegInstance.on('progress', ({ progress }) => {
-                if (statusText.textContent.startsWith("Converting")) {
-                    statusText.textContent = `Converting: ${(progress * 100).toFixed(0)}%`;
-                } else {
-                    // update only if it's currently converting, otherwise it might overwrite "Processing..."
-                    statusText.textContent = `Converting: ${(progress * 100).toFixed(0)}%`;
-                }
-            });
-        })
-        .catch(e => console.error("FFmpeg preload failed", e));
+setInitialContrast();
+document.getElementById('theme-toggle').addEventListener('click', toggleContrast);
+filePicker.addEventListener('click', () => fileInput.click());
+folderPicker.addEventListener('click', () => folderInput.click());
+fileInput.addEventListener('change', handleFileSelect);
+folderInput.addEventListener('change', handleFileSelect);
+formatSelect.addEventListener('change', () => {
+    clearDownload();
+    showSelectionStatus();
+    convertBtn.disabled = !formatSelect.value;
+});
+convertBtn.addEventListener('click', handleConvertClick);
+downloadBtn.addEventListener('click', () => {
+    if (convertedResult) triggerDownload(convertedResult.data, convertedResult.fileName);
 });
 
-// CORE FUNCTIONS
-async function handleFileSelect(event) {
-    const file = event.target.files[0];
-    if (!file) return;
+function getFormats(file, extension, isBatch) {
+    if (isAudio(file, extension)) return getAudioFormats(file, extension, isBatch);
 
-    currentFile = file;
-    convertedResult = null;
-    downloadBtn.classList.add('disabled');
-    statusText.textContent = '';
-
-    // UI text
-    fileInfoText.textContent = `${file.name} (${(file.size / (1024 * 1024)).toFixed(2)} MB)`;
-
-    // determine formats
-    const typeKey = SUPPORTED_FORMATS[file.type] ? file.type : 'default';
-    let options = SUPPORTED_FORMATS[typeKey];
-
-    // fallback logic
-    if (!options || options.length === 0) {
-        const ext = file.name.split('.').pop().toLowerCase();
-        
-        if (FALLBACK_EXTENSIONS[ext]) {
-            options = FALLBACK_EXTENSIONS[ext];
-        } else if (file.type.startsWith('image/')) {
-            options = ['PNG', 'JPG', 'PDF'];
-        } else if (file.type.startsWith('video/')) {
-            options = ['MP4', 'MP3', 'GIF', 'AVI'];
-        } else if (file.type.startsWith('audio/')) {
-            options = ['MP3', 'WAV', 'FLAC'];
-        }
+    if (file.type.startsWith('video/') || Object.hasOwn(VIDEO_TYPES, extension)) {
+        const formats = SUPPORTED_FORMATS[file.type] ?? SUPPORTED_FORMATS[VIDEO_TYPES[extension]]
+            ?? ['MP4', 'GIF', 'AVI'];
+        return [...new Set([...formats.map(format => format.toLowerCase()), ...Object.keys(AUDIO_OUTPUTS)])];
     }
 
-    // populate dropdown
-    formatSelect.innerHTML = '<option value="" disabled selected>Select format</option>';
-    if (options) {
-        options.forEach(fmt => {
-            const opt = document.createElement('option');
-            opt.value = fmt.toLowerCase();
-            opt.textContent = fmt;
-            formatSelect.appendChild(opt);
-        });
+    const fallback = Object.hasOwn(FALLBACK_EXTENSIONS, extension) ? FALLBACK_EXTENSIONS[extension] : undefined;
+    const formats = SUPPORTED_FORMATS[file.type] ?? fallback
+        ?? (file.type.startsWith('image/') ? ['PNG', 'JPG', 'PDF'] : []);
+    return formats.map(format => format.toLowerCase());
+}
+
+function handleFileSelect(event) {
+    const files = Array.from(event.target.files);
+    event.target.value = '';
+    if (!files.length || converting) return;
+
+    isBatch = event.target === folderInput || files.length > 1;
+    selection = files.map(file => {
+        const extension = file.name.match(/\.([^.]+)$/)?.[1].toLowerCase() ?? '';
+        return { file, extension, formats: getFormats(file, extension, isBatch) };
+    });
+
+    const availableFormats = new Set(selection.flatMap(item => item.formats));
+
+    clearDownload();
+    formatSelect.replaceChildren(new Option('Select format', '', true, true));
+    formatSelect.options[0].disabled = true;
+    for (const format of availableFormats) {
+        formatSelect.add(new Option(AUDIO_OUTPUTS[format]?.label ?? format.toUpperCase(), format));
     }
 
-    // open sidebar
+    fileInfoText.textContent = isBatch
+        ? `${files.length} ${files.length === 1 ? 'file' : 'files'} selected`
+        : `${files[0].name} (${(files[0].size / (1024 * 1024)).toFixed(2)} MB)`;
+    fileInfoText.title = fileInfoText.textContent;
     sidebar.classList.add('active');
+    sidebar.inert = false;
+    convertBtn.textContent = isBatch ? 'Convert batch' : 'Convert';
+    downloadLabel.textContent = isBatch ? 'Download ZIP' : 'Download';
     convertBtn.disabled = true;
+    formatSelect.disabled = availableFormats.size === 0;
+    showSelectionStatus();
+}
 
-    // load FFmpeg if any of the target formats require it
-    const needsFfmpeg = options.some(fmt => !NATIVE_CONVERT_FORMATS.includes(fmt));
-
-    if (needsFfmpeg) {
-
-        if (!ffmpegInstance) {
-            statusText.textContent = "Initializing engine...";
-            try {
-                await ffmpegLoadingPromise;
-                if (ffmpegInstance) {
-                    statusText.textContent = "Engine ready.";
-                } else {
-                    throw new Error("FFmpeg failed to initialize during preload");
-                }
-            } catch (e) {
-                console.error(e);
-                statusText.textContent = "Engine failed to load.";
-            }
-        } else {
-            statusText.textContent = "Engine ready.";
-        }
+function showSelectionStatus() {
+    const outputFormat = formatSelect.value;
+    const skipped = getSkippedMessages(outputFormat);
+    if (skipped.length === selection.length) {
+        statusText.textContent = 'No supported files selected.';
+    } else {
+        statusText.textContent = skipped.length
+            ? `${skipped.length} ${skipped.length === 1 ? 'file' : 'files'} will be skipped.`
+            : '';
     }
+    showIssues(skipped);
+}
+
+function getSkippedMessages(outputFormat) {
+    const target = AUDIO_OUTPUTS[outputFormat]?.label ?? outputFormat.toUpperCase();
+    return selection.filter(item => !item.formats.length || (outputFormat && !item.formats.includes(outputFormat)))
+        .map(({ file, formats }) =>
+            `${filePath(file)} · ${formats.length ? `Cannot convert to ${target}` : 'Unsupported file type'}`);
+}
+
+function showIssues(messages) {
+    issues.hidden = messages.length === 0;
+    issues.open = false;
+    const items = document.createDocumentFragment();
+    for (const message of messages) {
+        const item = document.createElement('li');
+        item.textContent = message;
+        items.appendChild(item);
+    }
+    issueList.replaceChildren(items);
+}
+
+function clearDownload() {
+    convertedResult = null;
+    downloadBtn.disabled = true;
+    downloadBtn.classList.add('disabled');
+}
+
+function getFFmpeg() {
+    ffmpegPromise ??= loadFFmpeg()
+        .then(ffmpeg => {
+            ffmpeg.on('progress', ({ progress }) => {
+                if (converting && !isBatch && Number.isFinite(progress)) {
+                    const percent = Math.round(Math.max(0, Math.min(1, progress)) * 100);
+                    statusText.textContent = `Converting · ${percent}%`;
+                }
+            });
+            return ffmpeg;
+        })
+        .catch(error => {
+            ffmpegPromise = null;
+            throw error;
+        });
+    return ffmpegPromise;
+}
+
+async function convertFile({ file, extension }, outputFormat) {
+    const inputType = file.type;
+    let data;
+    let outputExtension = AUDIO_OUTPUTS[outputFormat]?.extension ?? outputFormat;
+
+    if (['docx', 'xlsx', 'csv'].includes(extension)) {
+        data = await convertDocumentFile(await file.arrayBuffer(), inputType, outputFormat, file.name);
+    } else if (['zip', 'rar', '7z', 'tar', 'gz'].includes(extension)) {
+        data = await convertArchiveFile(file, outputFormat);
+    } else if (['eps', 'tiff', 'cr2', 'dng', 'nef'].includes(extension)) {
+        data = await convertMagickFile(await file.arrayBuffer(), inputType, outputFormat);
+    } else if (['midi', 'mid'].includes(extension) || ['audio/midi', 'audio/x-midi'].includes(inputType)) {
+        const wav = await convertMidiFile(await file.arrayBuffer());
+        data = outputFormat === 'wav'
+            ? wav
+            : await transcode(await getFFmpeg(), new File([wav], 'midi.wav'), outputFormat);
+    } else if (!isAudio(file, extension) && !VIDEO_OUTPUTS.includes(outputFormat) &&
+        (inputType.startsWith('image/') || inputType === 'application/pdf' || inputType === 'text/plain')) {
+        const fileData = inputType === 'text/plain' ? await file.text() : await file.arrayBuffer();
+        data = await convertImageFile(fileData, inputType, outputFormat);
+        if (data?.type === 'application/zip') outputExtension = 'zip';
+    } else {
+        data = await transcode(await getFFmpeg(), file, outputFormat);
+    }
+
+    if (!data) throw new Error('Conversion returned no data.');
+    return { data, extension: outputExtension };
 }
 
 async function handleConvertClick() {
-    if (!currentFile) return;
-
-    const inputType = currentFile.type;
     const outputFormat = formatSelect.value;
+    if (converting || !outputFormat) return;
 
-    convertBtn.disabled = true;
-    statusText.textContent = "Processing...";
+    const eligible = selection.filter(item => item.formats.includes(outputFormat));
+    const messages = getSkippedMessages(outputFormat);
+    const skipped = messages.length;
+    let completed = 0;
 
+    converting = true;
+    clearDownload();
+    filePicker.disabled = folderPicker.disabled = formatSelect.disabled = convertBtn.disabled = true;
     try {
-        const ext = currentFile.name.split('.').pop().toLowerCase();
-        const videoOutputFormats = ['mp4', 'webm', 'avi', 'mov', 'mkv'];
-        let resultData = null;
-        let finalExtension = outputFormat;
-
-        if (['docx', 'xlsx', 'csv'].includes(ext)) {
-            const fileData = await currentFile.arrayBuffer();
-            resultData = await convertDocumentFile(fileData, inputType, outputFormat, currentFile.name);
-        }
-        else if (['zip', 'rar', '7z', 'tar', 'gz'].includes(ext)) {
-            resultData = await convertArchiveFile(currentFile, outputFormat);
-        }
-        else if (['eps', 'tiff', 'cr2', 'dng', 'nef'].includes(ext)) {
-            const fileData = await currentFile.arrayBuffer();
-            resultData = await convertMagickFile(fileData, inputType, outputFormat);
-        }
-        else if (['midi', 'mid'].includes(ext)) {
-            const fileData = await currentFile.arrayBuffer();
-            const wavBlob = await convertMidiFile(fileData);
-            
-            if (outputFormat === 'wav') {
-                resultData = wavBlob;
-            } else {
-                if (!ffmpegInstance) throw new Error("FFmpeg engine not loaded");
-                const tempFile = new File([wavBlob], "temp.wav", { type: 'audio/wav' });
-                const outputName = `output.${outputFormat}`;
-                let args = ['-i', tempFile.name, outputName];
-                
-                await transcode(ffmpegInstance, tempFile, args, outputName, {});
-                
-                const data = await ffmpegInstance.readFile(outputName);
-                resultData = new Blob([data]);
+        const archive = isBatch ? createBatchArchive(eligible.map(({ file }) => file)) : null;
+        for (const [index, item] of eligible.entries()) {
+            statusText.textContent = isBatch
+                ? `Converting ${index + 1} of ${eligible.length} · ${item.file.name}`
+                : 'Processing...';
+            try {
+                const { data, extension } = await convertFile(item, outputFormat);
+                if (archive) {
+                    await archive.add(item.file, data, extension);
+                } else {
+                    convertedResult = { data, fileName: replaceExtension(item.file.name, extension) };
+                }
+                completed++;
+            } catch (error) {
+                if (!archive) throw error;
+                messages.push(`${filePath(item.file)} · ${error.message}`);
             }
         }
-        else if ((inputType.startsWith('image/') || inputType === 'application/pdf' || inputType === 'text/plain')
-            && !inputType.includes('flac') && !videoOutputFormats.includes(outputFormat)) {
-            let fileData;
-            if (inputType === 'text/plain') fileData = await currentFile.text();
-            else fileData = await currentFile.arrayBuffer();
-            
-            resultData = await convertImageFile(fileData, inputType, outputFormat);
-            if (resultData && resultData.type === 'application/zip') {
-                finalExtension = 'zip';
-            }
-        }
-        else {
-            // __ AUDIO / VIDEO __
-            if (!ffmpegInstance) throw new Error("FFmpeg engine not loaded");
 
-            const outputName = `output.${outputFormat}`;
-            let args = ['-i', currentFile.name];
-
-            if (videoOutputFormats.includes(outputFormat)) {
-                args.push('-preset', 'ultrafast');
-            }
-            args.push(outputName);
-
-            await transcode(ffmpegInstance, currentFile, args, outputName, {});
-
-            const data = await ffmpegInstance.readFile(outputName);
-            resultData = new Blob([data]);
+        if (archive && completed) {
+            statusText.textContent = 'Preparing ZIP…';
+            convertedResult = { data: await archive.download(), fileName: 'converted-files.zip' };
         }
 
-        if (resultData) {
-            const newName = replaceExtension(currentFile.name, finalExtension);
-            convertedResult = { data: resultData, fileName: newName };
-            finishConversion();
+        if (isBatch) {
+            const summary = [`Converted ${completed} of ${eligible.length}`];
+            if (completed < eligible.length) summary.push(`${eligible.length - completed} failed`);
+            if (skipped) summary.push(`${skipped} skipped`);
+            statusText.textContent = summary.join(' · ');
         } else {
-            throw new Error("Conversion returned no data");
+            statusText.textContent = 'Done!';
+        }
+        if (convertedResult) {
+            downloadBtn.disabled = false;
+            downloadBtn.classList.remove('disabled');
         }
     } catch (error) {
         console.error(error);
-        statusText.textContent = "Error: " + error.message;
-        convertBtn.disabled = false;
+        statusText.textContent = `Error: ${error.message}`;
+    } finally {
+        showIssues(messages);
+        converting = false;
+        filePicker.disabled = folderPicker.disabled = formatSelect.disabled = convertBtn.disabled = false;
     }
-}
-
-function finishConversion() {
-    statusText.textContent = "Done!";
-    downloadBtn.classList.remove('disabled');
-    convertBtn.disabled = false;
-}
-
-function handleDownloadClick() {
-    if (convertedResult) {
-        triggerDownload(convertedResult.data, convertedResult.fileName);
-    }
-}
-
-function replaceExtension(filename, newExt) {
-    return filename.substring(0, filename.lastIndexOf('.')) + '.' + newExt;
 }
