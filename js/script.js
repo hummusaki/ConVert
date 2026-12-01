@@ -86,8 +86,8 @@ let converting = false;
 
 const fileInput = document.getElementById('file-input');
 const folderInput = document.getElementById('folder-input');
-const filePicker = document.getElementById('choose-files-btn');
-const folderPicker = document.getElementById('choose-folder-btn');
+const pickerButton = document.getElementById('choose-input-btn');
+const pickerOptions = document.getElementById('picker-options');
 const formatSelect = document.getElementById('format-select');
 const sidebar = document.getElementById('options-sidebar');
 const fileInfoText = document.getElementById('file-info-text');
@@ -100,8 +100,8 @@ const downloadLabel = document.getElementById('download-label');
 
 setInitialContrast();
 document.getElementById('theme-toggle').addEventListener('click', toggleContrast);
-filePicker.addEventListener('click', () => fileInput.click());
-folderPicker.addEventListener('click', () => folderInput.click());
+document.getElementById('choose-files-btn').addEventListener('click', () => openPicker(fileInput));
+document.getElementById('choose-folder-btn').addEventListener('click', () => openPicker(folderInput));
 fileInput.addEventListener('change', handleFileSelect);
 folderInput.addEventListener('change', handleFileSelect);
 formatSelect.addEventListener('change', () => {
@@ -113,6 +113,11 @@ convertBtn.addEventListener('click', handleConvertClick);
 downloadBtn.addEventListener('click', () => {
     if (convertedResult) triggerDownload(convertedResult.data, convertedResult.fileName);
 });
+
+function openPicker(input) {
+    pickerOptions.hidePopover();
+    input.click();
+}
 
 function getFormats(file, extension, isBatch) {
     if (isAudio(file, extension)) return getAudioFormats(file, extension, isBatch);
@@ -258,7 +263,8 @@ async function handleConvertClick() {
 
     converting = true;
     clearDownload();
-    filePicker.disabled = folderPicker.disabled = formatSelect.disabled = convertBtn.disabled = true;
+    pickerOptions.hidePopover();
+    pickerButton.disabled = formatSelect.disabled = convertBtn.disabled = true;
     try {
         const archive = isBatch ? createBatchArchive(eligible.map(({ file }) => file)) : null;
         for (const [index, item] of eligible.entries()) {
@@ -302,6 +308,6 @@ async function handleConvertClick() {
     } finally {
         showIssues(messages);
         converting = false;
-        filePicker.disabled = folderPicker.disabled = formatSelect.disabled = convertBtn.disabled = false;
+        pickerButton.disabled = formatSelect.disabled = convertBtn.disabled = false;
     }
 }

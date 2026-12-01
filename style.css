@@ -258,48 +258,82 @@ body {
 }
 
 /* BUTTONS */
-.choose-file-btn {
+.choose-input-btn {
+    anchor-name: --input-picker;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
     background-color: var(--light-purple);
-    color: #fff; 
-    height: auto;
-    padding: 15px 30px;
+    color: #fff;
+    padding: 15px 18px;
     border: none;
     border-radius: 8px;
-    font-size: 1.1em;
+    font-size: 1rem;
     font-weight: 500;
     cursor: pointer;
     box-shadow: 0 5px 15px var(--button-shadow);
-    transition: background-color 0.3s ease, transform 0.2s ease;
+    transition: background-color 0.2s ease;
 }
 
-.file-pickers {
-    display: grid;
-    gap: 8px;
+.choose-input-btn i {
+    font-size: 0.75rem;
 }
 
-.choose-file-btn:hover:not(:disabled) {
-    background-color: #9258c0;
-    transform: translateY(-2px);
+.choose-input-btn:hover:not(:disabled),
+.choose-input-btn:has(+ .picker-options:popover-open) {
+    background-color: color-mix(in srgb, var(--light-purple) 88%, black);
 }
 
-.choose-folder-btn {
+.choose-input-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.picker-options {
     border: 1px solid var(--border-color);
     border-radius: 8px;
-    background-color: transparent;
+    box-sizing: border-box;
+    background-color: var(--card-bg);
     color: var(--text-color);
-    padding: 10px 16px;
+    padding: 4px;
+    min-width: 10rem;
+}
+
+@supports (top: anchor(bottom)) {
+    .picker-options {
+        position-anchor: --input-picker;
+        inset: auto;
+        top: anchor(bottom);
+        left: anchor(left);
+        width: anchor-size(width);
+        margin: 6px 0 0;
+        position-try-fallbacks: flip-block;
+    }
+}
+
+.picker-options button {
+    display: block;
+    width: 100%;
+    min-height: 44px;
+    padding: 8px 12px;
+    border: 0;
+    border-radius: 5px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
     font-size: 0.9rem;
+    text-align: left;
     cursor: pointer;
 }
 
-.choose-folder-btn:hover:not(:disabled) {
-    border-color: var(--light-purple);
+.picker-options button:hover,
+.picker-options button:focus-visible {
     background-color: var(--main-bg);
 }
 
-.file-pickers button:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
+.convert-area .picker-options button:focus-visible {
+    outline-offset: -2px;
 }
 
 .convert-area :focus-visible {

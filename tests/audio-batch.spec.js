@@ -81,7 +81,11 @@ test('converts a folder, preserving paths and continuing after failed files', as
   ]);
 
   await page.goto('http://localhost:3000');
-  await page.locator('#folder-input').setInputFiles(folder);
+  await page.getByRole('button', { name: 'Choose files or folder' }).click();
+  const folderPicker = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Choose folder', exact: true }).click();
+  await (await folderPicker).setFiles(folder);
+  await expect(page.locator('#picker-options')).toBeHidden();
   await expect(page.locator('#file-info-text')).toHaveText('5 files selected');
   await page.locator('#format-select').selectOption('flac');
   await expect(page.locator('#status-text')).toHaveText('2 files will be skipped.');
@@ -100,7 +104,16 @@ test('converts a folder, preserving paths and continuing after failed files', as
 test('converts multiple selected files and keeps duplicate output names distinct', async ({ page }) => {
   await page.goto('http://localhost:3000');
   const wav = makeWav();
-  await page.locator('#file-input').setInputFiles(['tone.wav', 'tone.WAV'].map(name => ({
+  const picker = page.getByRole('button', { name: 'Choose files or folder' });
+  await picker.press('Enter');
+  await expect(page.getByRole('button', { name: 'Choose files', exact: true })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#picker-options')).toBeHidden();
+  await expect(picker).toBeFocused();
+  await picker.press('Enter');
+  const filePicker = page.waitForEvent('filechooser');
+  await page.keyboard.press('Enter');
+  await (await filePicker).setFiles(['tone.wav', 'tone.WAV'].map(name => ({
     name, mimeType: 'application/octet-stream', buffer: wav,
   })));
   await page.locator('#format-select').selectOption('wav');

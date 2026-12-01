@@ -43,9 +43,13 @@
                 <input type="file" id="file-input" multiple hidden>
                 <input type="file" id="folder-input" webkitdirectory hidden>
 
-                <div class="file-pickers">
-                    <button type="button" class="choose-file-btn" id="choose-files-btn">Choose files</button>
-                    <button type="button" class="choose-folder-btn" id="choose-folder-btn">Choose folder</button>
+                <button type="button" class="choose-input-btn" id="choose-input-btn" popovertarget="picker-options">
+                    Choose files or folder
+                    <i class="fas fa-chevron-down" aria-hidden="true"></i>
+                </button>
+                <div class="picker-options" id="picker-options" popover>
+                    <button type="button" id="choose-files-btn" autofocus>Choose files</button>
+                    <button type="button" id="choose-folder-btn">Choose folder</button>
                 </div>
 
                 <button type="button" class="download-btn disabled" id="download-btn" disabled>
