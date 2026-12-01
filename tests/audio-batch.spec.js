@@ -82,8 +82,10 @@ test('converts a folder, preserving paths and continuing after failed files', as
 
   await page.goto('http://localhost:3000');
   await page.getByRole('button', { name: 'Choose files or folder' }).click();
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('button', { name: 'Choose folder', exact: true })).toBeFocused();
   const folderPicker = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: 'Choose folder', exact: true }).click();
+  await page.keyboard.press('Enter');
   await (await folderPicker).setFiles(folder);
   await expect(page.locator('#picker-options')).toBeHidden();
   await expect(page.locator('#file-info-text')).toHaveText('5 files selected');
@@ -105,8 +107,13 @@ test('converts multiple selected files and keeps duplicate output names distinct
   await page.goto('http://localhost:3000');
   const wav = makeWav();
   const picker = page.getByRole('button', { name: 'Choose files or folder' });
+  const chooseFiles = page.getByRole('button', { name: 'Choose files', exact: true });
   await picker.press('Enter');
-  await expect(page.getByRole('button', { name: 'Choose files', exact: true })).toBeFocused();
+  await expect(chooseFiles).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(page.getByRole('button', { name: 'Choose folder', exact: true })).toBeFocused();
+  await page.keyboard.press('ArrowUp');
+  await expect(chooseFiles).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(page.locator('#picker-options')).toBeHidden();
   await expect(picker).toBeFocused();

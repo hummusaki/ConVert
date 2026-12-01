@@ -90,6 +90,8 @@ const fileInput = document.getElementById('file-input');
 const folderInput = document.getElementById('folder-input');
 const pickerButton = document.getElementById('choose-input-btn');
 const pickerOptions = document.getElementById('picker-options');
+const chooseFilesButton = document.getElementById('choose-files-btn');
+const chooseFolderButton = document.getElementById('choose-folder-btn');
 const dropZone = document.getElementById('drop-zone');
 const dropStatus = document.getElementById('drop-status');
 const formatSelect = document.getElementById('format-select');
@@ -104,8 +106,14 @@ const downloadLabel = document.getElementById('download-label');
 
 setInitialContrast();
 document.getElementById('theme-toggle').addEventListener('click', toggleContrast);
-document.getElementById('choose-files-btn').addEventListener('click', () => openPicker(fileInput));
-document.getElementById('choose-folder-btn').addEventListener('click', () => openPicker(folderInput));
+chooseFilesButton.addEventListener('click', () => openPicker(fileInput));
+chooseFolderButton.addEventListener('click', () => openPicker(folderInput));
+pickerOptions.addEventListener('keydown', event => {
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+    event.preventDefault();
+    const nextOption = event.target === chooseFilesButton ? chooseFolderButton : chooseFilesButton;
+    nextOption.focus();
+});
 fileInput.addEventListener('change', handleFileSelect);
 folderInput.addEventListener('change', handleFileSelect);
 window.addEventListener('dragover', event => {
