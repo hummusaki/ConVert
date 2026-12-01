@@ -58,7 +58,7 @@ if (typeof window === 'undefined') {
         );
     });
 
-} else {
+} else if (window.location.protocol !== 'file:') {
     (() => {
         const reloadedBySelf = window.sessionStorage.getItem("coiReloadedBySelf");
         window.sessionStorage.removeItem("coiReloadedBySelf");

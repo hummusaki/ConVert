@@ -10,6 +10,9 @@
     --button-shadow: rgba(0, 0, 0, 0.3);
     --nav-shadow: rgba(0, 0, 0, 0.5);
     --line-color: rgba(255,255,255,0.2);
+    --picker-surface: #29163c;
+    --picker-highlight: #3b2352;
+    --picker-edge: #8566a5;
 }
 
 /* __ LIGHT MODE OVERRIDES __ */
@@ -24,6 +27,9 @@ html.light-mode {
     --button-shadow: rgba(0, 0, 0, 0.15);
     --nav-shadow: rgba(0, 0, 0, 0.1);
     --line-color: rgba(75, 50, 120, 0.3); 
+    --picker-surface: #faf7ff;
+    --picker-highlight: #eae0f5;
+    --picker-edge: #816ba0;
 }
 
 /* __ NO TRANSITION UTILITY __ */
@@ -173,14 +179,51 @@ body {
     overflow: hidden;
 }
 
+.convert-area[hidden],
+.dark-mode-toggle[hidden] {
+    display: none;
+}
+
+.local-preview-note {
+    box-sizing: border-box;
+    width: min(100%, 29rem);
+    margin-inline: auto;
+    padding: 24px;
+    border: 1px solid var(--border-color);
+    border-radius: 15px;
+    background-color: var(--card-bg);
+    position: relative;
+    z-index: 5;
+    line-height: 1.5;
+}
+
+.local-preview-note h1 {
+    margin: 0;
+    font-size: 1.25rem;
+}
+
+.local-preview-note code {
+    white-space: nowrap;
+}
+
+.local-preview-link {
+    display: inline-block;
+    padding: 8px 12px;
+    border-radius: 8px;
+    background-color: var(--light-purple);
+    color: #fff;
+    font-weight: 600;
+    text-underline-offset: 3px;
+}
+
 .left-panel {
-    padding: 15px 50px; 
+    padding: 20px 24px;
     min-height: 220px;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 24px;
+    gap: 18px;
     z-index: 2;
     background-color: var(--card-bg);
     transition: background-color 0.3s;
@@ -258,15 +301,52 @@ body {
 }
 
 /* BUTTONS */
+.drop-zone {
+    box-sizing: border-box;
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    gap: 12px;
+    width: 17rem;
+    max-width: 100%;
+    padding: 20px 10px;
+    border: 1px dashed var(--picker-edge);
+    border-radius: 12px;
+    background-color: var(--picker-surface);
+    text-align: center;
+    transition: background-color 0.16s ease, border-color 0.16s ease;
+}
+
+.drop-zone.is-dragging {
+    border-style: solid;
+    background-color: var(--picker-highlight);
+}
+
+.drop-icon {
+    color: var(--picker-edge);
+    font-size: 1.25rem;
+}
+
+.drop-instruction,
+.drop-status {
+    margin: 0;
+    font-size: 0.875rem;
+}
+
+.drop-status:empty {
+    margin-top: -12px;
+}
+
 .choose-input-btn {
     anchor-name: --input-picker;
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 10px;
+    gap: 8px;
+    max-width: 100%;
     background-color: var(--light-purple);
     color: #fff;
-    padding: 15px 18px;
+    padding: 15px 14px;
     border: none;
     border-radius: 8px;
     font-size: 1rem;
@@ -278,6 +358,11 @@ body {
 
 .choose-input-btn i {
     font-size: 0.75rem;
+    transition: transform 0.18s ease;
+}
+
+.choose-input-btn:has(+ .picker-options:popover-open) i {
+    transform: rotate(180deg);
 }
 
 .choose-input-btn:hover:not(:disabled),
@@ -291,13 +376,34 @@ body {
 }
 
 .picker-options {
-    border: 1px solid var(--border-color);
+    border: 1px solid var(--picker-edge);
     border-radius: 8px;
     box-sizing: border-box;
-    background-color: var(--card-bg);
+    background-color: var(--picker-surface);
     color: var(--text-color);
     padding: 4px;
     min-width: 10rem;
+    opacity: 0;
+    transform: translateY(-5px) scale(0.98);
+    pointer-events: none;
+    transition: opacity 0.12s ease, transform 0.12s ease;
+    transition: opacity 0.12s ease, transform 0.12s ease,
+        display 0.12s allow-discrete, overlay 0.12s allow-discrete;
+}
+
+.picker-options:popover-open {
+    opacity: 1;
+    transform: none;
+    pointer-events: auto;
+    transition-duration: 0.18s;
+    transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@starting-style {
+    .picker-options:popover-open {
+        opacity: 0;
+        transform: translateY(-5px) scale(0.98);
+    }
 }
 
 @supports (top: anchor(bottom)) {
@@ -325,11 +431,12 @@ body {
     font-size: 0.9rem;
     text-align: left;
     cursor: pointer;
+    transition: background-color 0.15s ease;
 }
 
 .picker-options button:hover,
 .picker-options button:focus-visible {
-    background-color: var(--main-bg);
+    background-color: var(--picker-highlight);
 }
 
 .convert-area .picker-options button:focus-visible {
@@ -339,6 +446,18 @@ body {
 .convert-area :focus-visible {
     outline: 2px solid var(--text-color);
     outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .picker-options,
+    .picker-options:popover-open {
+        transform: none;
+        transition-duration: 0s;
+    }
+
+    .choose-input-btn i {
+        transition: none;
+    }
 }
 
 .download-btn {
@@ -516,7 +635,7 @@ html.light-mode .feedback-note a:hover {
 
     /* left panel serves as file picker */
     .left-panel {
-        padding: 40px 20px;
+        padding: 24px 14px;
         width: 100%;
         box-sizing: border-box;
         min-height: auto;

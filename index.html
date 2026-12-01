@@ -38,18 +38,30 @@
             <div class="hard-line"></div>
         </div>
 
+        <section class="local-preview-note" id="local-preview-note" aria-labelledby="local-preview-heading" hidden>
+            <h1 id="local-preview-heading">Run ConVert locally</h1>
+            <p>Open ConVert through localhost so your browser can load the picker and conversion engine.</p>
+            <p>From the ConVert folder, run <code>npm ci</code> once, then run <code>npm start</code>.</p>
+            <a class="local-preview-link" href="http://localhost:3000">Open ConVert on localhost</a>
+        </section>
+
         <div class="convert-area" id="convert-card">
             <div class="left-panel">
                 <input type="file" id="file-input" multiple hidden>
                 <input type="file" id="folder-input" webkitdirectory hidden>
 
-                <button type="button" class="choose-input-btn" id="choose-input-btn" popovertarget="picker-options">
-                    Choose files or folder
-                    <i class="fas fa-chevron-down" aria-hidden="true"></i>
-                </button>
-                <div class="picker-options" id="picker-options" popover>
-                    <button type="button" id="choose-files-btn" autofocus>Choose files</button>
-                    <button type="button" id="choose-folder-btn">Choose folder</button>
+                <div class="drop-zone" id="drop-zone">
+                    <i class="fas fa-upload drop-icon" aria-hidden="true"></i>
+                    <p class="drop-instruction">Drop files or folders here</p>
+                    <button type="button" class="choose-input-btn" id="choose-input-btn" popovertarget="picker-options">
+                        Choose files or folder
+                        <i class="fas fa-chevron-down" aria-hidden="true"></i>
+                    </button>
+                    <div class="picker-options" id="picker-options" popover>
+                        <button type="button" id="choose-files-btn" autofocus>Choose files</button>
+                        <button type="button" id="choose-folder-btn">Choose folder</button>
+                    </div>
+                    <p class="drop-status" id="drop-status" role="status"></p>
                 </div>
 
                 <button type="button" class="download-btn disabled" id="download-btn" disabled>
@@ -89,7 +101,18 @@
 
     </main>
 
-    <script type="module" src="js/script.js"></script>
+    <script>
+        if (location.protocol === 'file:') {
+            document.getElementById('convert-card').hidden = true;
+            document.getElementById('theme-toggle').hidden = true;
+            document.getElementById('local-preview-note').hidden = false;
+        } else {
+            const converter = document.createElement('script');
+            converter.type = 'module';
+            converter.src = 'js/script.js';
+            document.body.append(converter);
+        }
+    </script>
 </body>
 
 </html>

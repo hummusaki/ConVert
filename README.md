@@ -12,6 +12,17 @@
   </a>
 </p>
 
+## Run locally
+
+Run these commands from the ConVert folder:
+
+```sh
+npm ci
+npm start
+```
+
+Open [ConVert on localhost](http://localhost:3000). The local server serves the app files and the browser performs the conversions. Opening `index.html` directly with a `file://` URL prevents the browser from loading the JavaScript modules and workers.
+
 ## Features & Architecture
 - **Completely Client-Side**: All conversions happen directly in the browser via WebAssembly (WASM) and Web Workers. No files are uploaded to a server!
 - **Domain-Specific Modules**: Codebase is modularized into `archives`, `documents`, `images`, and `media` to keep converters decoupled for performance.
@@ -60,7 +71,7 @@
 - **Outputs** include MP3, WAV, FLAC, OGG (Vorbis), AAC, M4A (AAC), Opus, AIFF, ALAC (.m4a), WMA, CAF, AC-3, AU, MKA (FLAC), WavPack, TTA, and MP2. Video files can also export their first audio track to these formats.
 - WMA output uses stereo at 44.1 kHz.
 
-Open **Choose files or folder** and select **Choose files** for one or more files or **Choose folder** to include subfolders. Pick an output format and select **Convert batch**, then **Download ZIP**. The ZIP contains the successful conversions and preserves folder paths. Expand **File details** to see any files that could not convert to the selected format.
+Drop files or folders onto the converter, or use **Choose files or folder** to browse. Pick an output format and select **Convert batch**, then **Download ZIP**. The ZIP contains the successful conversions and preserves folder paths. Expand **File details** to see any files that could not convert to the selected format.
 
 ### 🎬 Video
 - **MP4**: Convert to MP3, GIF, AVI, MOV, MKV, WEBM, FLAC, WAV

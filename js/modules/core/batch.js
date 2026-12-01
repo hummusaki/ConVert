@@ -1,21 +1,17 @@
-export function filePath(file) {
-    return file.webkitRelativePath || file.name;
-}
-
 export function replaceExtension(filename, newExtension) {
     const dot = filename.lastIndexOf('.');
     const stem = dot > 0 ? filename.slice(0, dot) : filename;
     return `${stem}.${newExtension}`;
 }
 
-export function createBatchArchive(files) {
+export function createBatchArchive(paths) {
     if (!window.JSZip) throw new Error('The ZIP library failed to load. Reload the page and try again.');
 
     const zip = new window.JSZip();
     const usedPaths = new Set();
 
-    for (const file of files) {
-        const parts = filePath(file).split('/');
+    for (const path of paths) {
+        const parts = path.split('/');
         while (parts.length > 1) {
             parts.pop();
             usedPaths.add(parts.join('/').toLowerCase());
@@ -23,10 +19,9 @@ export function createBatchArchive(files) {
     }
 
     return {
-        async add(file, data, extension) {
-            const path = filePath(file);
+        async add(path, data, extension) {
             const directory = path.slice(0, path.lastIndexOf('/') + 1);
-            const name = replaceExtension(file.name, extension);
+            const name = replaceExtension(path.slice(directory.length), extension);
             const stem = name.slice(0, -(extension.length + 1));
             let outputPath = directory + name;
             let suffix = 2;

@@ -123,3 +123,36 @@ test('converts multiple selected files and keeps duplicate output names distinct
   const entries = await zipEntries(page, await downloadResult(page, 'converted-files.zip'));
   expect(entries.sort()).toEqual([['tone (2).wav', 'RIFF'], ['tone.wav', 'RIFF']]);
 });
+
+test('accepts a dropped file and folder and preserves nested paths in the ZIP', async ({ page }, testInfo) => {
+  const folder = testInfo.outputPath('songs');
+  const file = testInfo.outputPath('loose.wav');
+  await mkdir(path.join(folder, 'album'), { recursive: true });
+  await Promise.all([
+    writeFile(file, makeWav()),
+    writeFile(path.join(folder, 'album', 'tone.wav'), makeWav()),
+  ]);
+
+  await page.goto('http://localhost:3000');
+  const zone = page.locator('#drop-zone');
+  const box = await zone.boundingBox();
+  const cdp = await page.context().newCDPSession(page);
+  const drag = {
+    x: box.x + 10,
+    y: box.y + 10,
+    data: { items: [], files: [file, folder], dragOperationsMask: 1 },
+  };
+  await cdp.send('Input.dispatchDragEvent', { ...drag, type: 'dragEnter' });
+  await cdp.send('Input.dispatchDragEvent', { ...drag, type: 'dragOver' });
+  await expect(zone).toHaveClass(/is-dragging/);
+  await cdp.send('Input.dispatchDragEvent', { ...drag, type: 'drop' });
+  await expect(zone).not.toHaveClass(/is-dragging/);
+
+  await expect(page.locator('#file-info-text')).toHaveText('2 files selected');
+  await page.locator('#format-select').selectOption('flac');
+  await page.getByRole('button', { name: 'Convert batch' }).click();
+  await expect(page.locator('#status-text')).toHaveText('Converted 2 of 2', { timeout: 30000 });
+
+  const entries = await zipEntries(page, await downloadResult(page, 'converted-files.zip'));
+  expect(entries.sort()).toEqual([['loose.flac', 'fLaC'], ['songs/album/tone.flac', 'fLaC']]);
+});

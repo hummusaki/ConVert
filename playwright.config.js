@@ -17,7 +17,7 @@ export default defineConfig({
     }
   ],
   webServer: {
-    command: 'npx serve -l 3000 .',
+    command: 'npm start',
     port: 3000,
     reuseExistingServer: !process.env.CI,
   },

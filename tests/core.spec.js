@@ -1,4 +1,16 @@
 import { test, expect } from '@playwright/test';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+test('direct HTML opening shows the local server instructions', async ({ page }) => {
+  await page.goto(pathToFileURL(path.join(__dirname, '..', 'index.html')).href);
+
+  await expect(page.getByRole('heading', { name: 'Run ConVert locally' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Open ConVert on localhost' }))
+    .toHaveAttribute('href', 'http://localhost:3000');
+  await expect(page.locator('#convert-card')).toBeHidden();
+  await expect(page.locator('script[src="js/script.js"]')).toHaveCount(0);
+});
 
 // __ CORE FUNCTIONS __
 test.describe('Core Functions', () => {

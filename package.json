@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "description": "File Converter E2E Tests",
   "scripts": {
+    "start": "serve --no-port-switching -l tcp://127.0.0.1:3000 .",
     "test": "playwright test"
   },
   "devDependencies": {

@@ -1,7 +1,8 @@
 import { triggerDownload, toggleContrast, setInitialContrast } from './modules/core/utils.js';
 import { convertImageFile } from './modules/images/image-convert.js';
 import { AUDIO_OUTPUTS, getAudioFormats, isAudio } from './modules/media/audio-formats.js';
-import { createBatchArchive, filePath, replaceExtension } from './modules/core/batch.js';
+import { createBatchArchive, replaceExtension } from './modules/core/batch.js';
+import { readDroppedFiles } from './modules/core/drop-files.js';
 import { transcode } from './modules/media/ffmpeg-transcode.js';
 import { loadFFmpeg } from './modules/core/client.js';
 import { convertDocumentFile } from './modules/documents/document-convert.js';
@@ -83,11 +84,14 @@ let isBatch = false;
 let convertedResult = null;
 let ffmpegPromise;
 let converting = false;
+let readingDrop = false;
 
 const fileInput = document.getElementById('file-input');
 const folderInput = document.getElementById('folder-input');
 const pickerButton = document.getElementById('choose-input-btn');
 const pickerOptions = document.getElementById('picker-options');
+const dropZone = document.getElementById('drop-zone');
+const dropStatus = document.getElementById('drop-status');
 const formatSelect = document.getElementById('format-select');
 const sidebar = document.getElementById('options-sidebar');
 const fileInfoText = document.getElementById('file-info-text');
@@ -104,6 +108,17 @@ document.getElementById('choose-files-btn').addEventListener('click', () => open
 document.getElementById('choose-folder-btn').addEventListener('click', () => openPicker(folderInput));
 fileInput.addEventListener('change', handleFileSelect);
 folderInput.addEventListener('change', handleFileSelect);
+window.addEventListener('dragover', event => {
+    if (!event.dataTransfer.types.includes('Files')) return;
+    event.preventDefault();
+    const active = dropZone.contains(event.target) && !converting && !readingDrop;
+    event.dataTransfer.dropEffect = active ? 'copy' : 'none';
+    dropZone.classList.toggle('is-dragging', active);
+});
+dropZone.addEventListener('dragleave', event => {
+    if (!dropZone.contains(event.relatedTarget)) dropZone.classList.remove('is-dragging');
+});
+window.addEventListener('drop', handleDrop);
 formatSelect.addEventListener('change', () => {
     clearDownload();
     showSelectionStatus();
@@ -135,14 +150,50 @@ function getFormats(file, extension, isBatch) {
 }
 
 function handleFileSelect(event) {
-    const files = Array.from(event.target.files);
+    const files = Array.from(event.target.files, file => ({
+        file, path: file.webkitRelativePath || file.name,
+    }));
     event.target.value = '';
-    if (!files.length || converting) return;
+    if (!files.length || converting || readingDrop) return;
 
-    isBatch = event.target === folderInput || files.length > 1;
-    selection = files.map(file => {
+    dropStatus.textContent = '';
+    setSelection(files, event.target === folderInput);
+}
+
+async function handleDrop(event) {
+    if (!event.dataTransfer.types.includes('Files')) return;
+    event.preventDefault();
+    dropZone.classList.remove('is-dragging');
+    if (!dropZone.contains(event.target) || converting || readingDrop) return;
+
+    readingDrop = true;
+    pickerOptions.hidePopover();
+    pickerButton.disabled = formatSelect.disabled = convertBtn.disabled = true;
+    dropStatus.textContent = 'Reading dropped files…';
+    try {
+        const { files, includesFolder } = await readDroppedFiles(event.dataTransfer);
+        if (files.length) {
+            dropStatus.textContent = '';
+            setSelection(files, includesFolder);
+        } else {
+            dropStatus.textContent = 'No files found in the drop.';
+        }
+    } catch (error) {
+        console.error(error);
+        dropStatus.textContent = 'Could not read the drop. Try choosing the files or folder.';
+    } finally {
+        readingDrop = false;
+        pickerButton.disabled = false;
+        formatSelect.disabled = formatSelect.options.length < 2;
+        convertBtn.disabled = !formatSelect.value;
+    }
+}
+
+function setSelection(files, includesFolder) {
+    isBatch = includesFolder || files.length > 1;
+    selection = files.map(({ file, path }) => {
         const extension = file.name.match(/\.([^.]+)$/)?.[1].toLowerCase() ?? '';
-        return { file, extension, formats: getFormats(file, extension, isBatch) };
+        return { file, path, extension, formats: getFormats(file, extension, isBatch) };
     });
 
     const availableFormats = new Set(selection.flatMap(item => item.formats));
@@ -156,7 +207,7 @@ function handleFileSelect(event) {
 
     fileInfoText.textContent = isBatch
         ? `${files.length} ${files.length === 1 ? 'file' : 'files'} selected`
-        : `${files[0].name} (${(files[0].size / (1024 * 1024)).toFixed(2)} MB)`;
+        : `${files[0].file.name} (${(files[0].file.size / (1024 * 1024)).toFixed(2)} MB)`;
     fileInfoText.title = fileInfoText.textContent;
     sidebar.classList.add('active');
     sidebar.inert = false;
@@ -183,8 +234,8 @@ function showSelectionStatus() {
 function getSkippedMessages(outputFormat) {
     const target = AUDIO_OUTPUTS[outputFormat]?.label ?? outputFormat.toUpperCase();
     return selection.filter(item => !item.formats.length || (outputFormat && !item.formats.includes(outputFormat)))
-        .map(({ file, formats }) =>
-            `${filePath(file)} · ${formats.length ? `Cannot convert to ${target}` : 'Unsupported file type'}`);
+        .map(({ path, formats }) =>
+            `${path} · ${formats.length ? `Cannot convert to ${target}` : 'Unsupported file type'}`);
 }
 
 function showIssues(messages) {
@@ -254,7 +305,7 @@ async function convertFile({ file, extension }, outputFormat) {
 
 async function handleConvertClick() {
     const outputFormat = formatSelect.value;
-    if (converting || !outputFormat) return;
+    if (converting || readingDrop || !outputFormat) return;
 
     const eligible = selection.filter(item => item.formats.includes(outputFormat));
     const messages = getSkippedMessages(outputFormat);
@@ -266,7 +317,7 @@ async function handleConvertClick() {
     pickerOptions.hidePopover();
     pickerButton.disabled = formatSelect.disabled = convertBtn.disabled = true;
     try {
-        const archive = isBatch ? createBatchArchive(eligible.map(({ file }) => file)) : null;
+        const archive = isBatch ? createBatchArchive(eligible.map(({ path }) => path)) : null;
         for (const [index, item] of eligible.entries()) {
             statusText.textContent = isBatch
                 ? `Converting ${index + 1} of ${eligible.length} · ${item.file.name}`
@@ -274,14 +325,14 @@ async function handleConvertClick() {
             try {
                 const { data, extension } = await convertFile(item, outputFormat);
                 if (archive) {
-                    await archive.add(item.file, data, extension);
+                    await archive.add(item.path, data, extension);
                 } else {
                     convertedResult = { data, fileName: replaceExtension(item.file.name, extension) };
                 }
                 completed++;
             } catch (error) {
                 if (!archive) throw error;
-                messages.push(`${filePath(item.file)} · ${error.message}`);
+                messages.push(`${item.path} · ${error.message}`);
             }
         }
 
